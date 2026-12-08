@@ -20,11 +20,11 @@ resource "aws_iam_role" "vpc_flow_logs_role" {
   name = "${var.project_name}-vpc-flow-logs-role"
 
   assume_role_policy = jsonencode({
-    Version   = "2012-10-17"
+    Version = "2012-10-17"
     Statement = [
       {
-        Action    = "sts:AssumeRole"
-        Effect    = "Allow"
+        Action = "sts:AssumeRole"
+        Effect = "Allow"
         Principal = {
           Service = "vpc-flow-logs.amazonaws.com"
         }
@@ -43,11 +43,11 @@ resource "aws_iam_policy" "vpc_flow_logs_policy" {
   name = "${var.project_name}-vpc-flow-logs-policy"
 
   policy = jsonencode({
-    Version   = "2012-10-17"
+    Version = "2012-10-17"
     Statement = [
       {
-        Effect   = "Allow"
-        Action   = [
+        Effect = "Allow"
+        Action = [
           "logs:CreateLogGroup",
           "logs:CreateLogStream",
           "logs:PutLogEvents",
