@@ -1,379 +1,155 @@
-# 🔒 Production-Grade VPC with Infrastructure as Code
+# Production-Grade AWS VPC (Terraform IaC)
 
-A production-ready, secure VPC implementation in AWS using Terraform - following security best practices and the AWS Well-Architected Framework.
+A reproducible, defense-in-depth 3-tier AWS VPC architecture defined in Terraform (`ap-south-1` default) following AWS Well-Architected Framework security practices.
 
-![AWS](https://img.shields.io/badge/AWS-VPC-orange) ![Terraform](https://img.shields.io/badge/Terraform-1.6+-blue) ![Security](https://img.shields.io/badge/Security-High-green) ![Status](https://img.shields.io/badge/Status-Complete-green)
-
----
-
-## 📋 Project Overview
-
-This project demonstrates how to build a **secure, production-grade VPC** in AWS using Terraform with Infrastructure as Code principles.
-
-### Why This Matters
-
-| Problem | Solution |
-|---------|----------|
-| Clicking in console = no version control | Terraform = code in Git |
-| No network security | Multi-layer defense (NACLs + SGs) |
-| Exposed resources | Private subnets for sensitive stuff |
-| No visibility | VPC Flow Logs enabled |
-| Data leaks | No internet access for data tier |
+![AWS](https://img.shields.io/badge/AWS-VPC-orange) ![Terraform](https://img.shields.io/badge/Terraform-1.6+-blue) ![Security](https://img.shields.io/badge/Defense_in_Depth-NACL_+_SG_+_SSM-green)
 
 ---
 
-## 🏗️ Architecture
+## Project Overview
 
-```
-┌─────────────────────────────────────────────────────────────────────────────────┐
-│                              AWS REGION (ap-south-1)                             │
-│                                                                                 │
-│  ┌───────────────────────────────────────────────────────────────────────────┐  │
-│  │                           VPC (10.0.0.0/16)                               │  │
-│  │                                                                           │  │
-│  │   ┌─────────────────────────────────────────────────────────────────┐     │  │
-│  │   │                    AVAILABILITY ZONE A                          │     │  │
-│  │   │  ┌─────────────────────┐      ┌─────────────────────┐          │     │  │
-│  │   │  │   PUBLIC SUBNET     │      │   PRIVATE SUBNET    │          │     │  │
-│  │   │  │   10.0.1.0/24       │      │   10.0.10.0/24      │          │     │  │
-│  │   │  │                     │      │                     │          │     │  │
-│  │   │  │  ┌───────────────┐  │      │  ┌───────────────┐  │          │     │  │
-│  │   │  │  │  NAT Gateway  │──┼──────┼─▶│  App Servers  │  │          │     │  │
-│  │   │  │  └───────────────┘  │      │  └───────────────┘  │          │     │  │
-│  │   │  │  ┌───────────────┐  │      │  ┌───────────────┐  │          │     │  │
-│  │   │  │  │      ALB      │  │      │  │   Databases   │  │          │     │  │
-│  │   │  │  └───────────────┘  │      │  └───────────────┘  │          │     │  │
-│  │   │  └─────────────────────┘      └─────────────────────┘          │     │  │
-│  │   └─────────────────────────────────────────────────────────────────┘     │  │
-│  │                                                                           │  │
-│  │   ┌─────────────────────────────────────────────────────────────────┐     │  │
-│  │   │                    AVAILABILITY ZONE B                          │     │  │
-│  │   │  ┌─────────────────────┐      ┌─────────────────────┐          │     │  │
-│  │   │  │   PUBLIC SUBNET     │      │   PRIVATE SUBNET    │          │     │  │
-│  │   │  │   10.0.2.0/24       │      │   10.0.20.0/24      │          │     │  │
-│  │   │  │                     │      │                     │          │     │  │
-│  │   │  │  ┌───────────────┐  │      │  ┌───────────────┐  │          │     │  │
-│  │   │  │  │  NAT Gateway  │──┼──────┼─▶│  App Servers  │  │          │     │  │
-│  │   │  │  └───────────────┘  │      │  └───────────────┘  │          │     │  │
-│  │   │  └─────────────────────┘      └─────────────────────┘          │     │  │
-│  │   └─────────────────────────────────────────────────────────────────┘     │  │
-│  │                                                                           │  │
-│  │   ┌─────────────────────────────────────────────────────────────────┐     │  │
-│  │   │                      DATA SUBNET TIER                           │     │  │
-│  │   │  ┌─────────────────────┐      ┌─────────────────────┐          │     │  │
-│  │   │  │   DATA SUBNET A     │      │   DATA SUBNET B     │          │     │  │
-│  │   │  │   10.0.100.0/24     │      │   10.0.200.0/24     │          │     │  │
-│  │   │  │   (No Internet)     │      │   (No Internet)     │          │     │  │
-│  │   │  └─────────────────────┘      └─────────────────────┘          │     │  │
-│  │   └─────────────────────────────────────────────────────────────────┘     │  │
-│  │                                                                           │  │
-│  └───────────────────────────────────────────────────────────────────────────┘  │
-│                                                                                 │
-│       ┌─────────────┐                                                          │
-│       │   Internet  │                                                          │
-│       │   Gateway  │◀──── Public internet access                              │
-│       └─────────────┘                                                          │
-│                                                                                 │
-└─────────────────────────────────────────────────────────────────────────────────┘
+This project implements a **3-tier, dual-AZ AWS VPC** completely managed as Infrastructure as Code with Terraform:
+
+| Risk | Mitigation in Terraform |
+|---|---|
+| Manual console drift | Full network, routing, endpoints, NACLs, SGs, and Flow Logs codified in `terraform/` |
+| Flat network exposure | 3 isolated subnet tiers (`public`, `private`, `data`) across 2 AZs (`ap-south-1a`, `ap-south-1b`) |
+| Exposed SSH port 22 | Bastion SSH disabled by default (`allowed_ssh_cidrs = []`); private access via SSM Session Manager endpoints |
+| Missing audit visibility | VPC Flow Logs (`ALL` traffic) configurable to CloudWatch Logs or encrypted/versioned S3 |
+| Public internet transit for AWS APIs | S3 & DynamoDB Gateway Endpoints + Secrets Manager & SSM Interface Endpoints |
+
+> **Reproducibility & Cost Note:** Live AWS resources (notably NAT Gateways and Interface VPC Endpoints) are spun up on demand via `terraform apply` and torn down via `terraform destroy` between validation labs to prevent idle hourly charges. Every resource in the architecture below is fully reproducible from the Terraform configuration in [`terraform/`](terraform/).
+
+---
+
+## Architecture
+
+```text
++-------------------------------------------------------------------------------+
+|                         AWS REGION (ap-south-1)                               |
+|                                                                               |
+|  +-------------------------------------------------------------------------+  |
+|  |                         VPC (10.0.0.0/16)                               |  |
+|  |                                                                         |  |
+|  |  AZ-A (ap-south-1a)                    AZ-B (ap-south-1b)               |  |
+|  |  +-------------------------------+     +-------------------------------+|  |
+|  |  | Public Subnet (10.0.1.0/24)   |     | Public Subnet (10.0.2.0/24)   ||  |
+|  |  |  - ALB  - NAT Gateway A       |     |  - ALB  - NAT Gateway B       ||  |
+|  |  +---------------+---------------+     +---------------+---------------+|  |
+|  |                  | Outbound via NAT                    | Outbound       |  |
+|  |  +---------------v---------------+     +---------------v---------------+|  |
+|  |  | Private Subnet (10.0.10.0/24) |     | Private Subnet (10.0.20.0/24) ||  |
+|  |  |  - App Tier  - VPCE (SSM/SM)  |     |  - App Tier  - VPCE (SSM/SM)  ||  |
+|  |  +---------------+---------------+     +---------------+---------------+|  |
+|  |                  | DB Port 5432                        | DB Port 5432   |  |
+|  |  +---------------v---------------+     +---------------v---------------+|  |
+|  |  | Data Subnet (10.0.100.0/24)   |     | Data Subnet (10.0.200.0/24)   ||  |
+|  |  |  - Databases (No Internet)    |     |  - Databases (No Internet)    ||  |
+|  |  +-------------------------------+     +-------------------------------+|  |
+|  |                                                                         |  |
+|  +-------------------------------------------------------------------------+  |
+|        ^                                              |                       |
+|        | Internet Gateway (IGW)                       v                       |
+|  Public Internet                              VPC Flow Logs (CW / S3)         |
++-------------------------------------------------------------------------------+
 ```
 
 ---
 
-## 📦 What's Included
+## Repository Structure
 
 | File | Description |
-|------|-------------|
-| `terraform/main.tf` | Provider and backend configuration |
-| `terraform/vpc.tf` | VPC and subnet creation |
-| `terraform/subnets.tf` | Detailed subnet configuration |
-| `terraform/security-groups.tf` | Security groups for ALB, App, DB |
-| `terraform/routing.tf` | Route tables and associations |
-| `terraform/nat.tf` | NAT Gateways configuration |
-| `terraform/nacls.tf` | Network ACL rules |
-| `terraform/endpoints.tf` | VPC Endpoints for AWS services |
-| `terraform/flow-logs.tf` | VPC Flow Logs to CloudWatch & S3 |
-| `terraform/variables.tf` | Input variables |
-| `terraform/outputs.tf` | Output values |
-| `terraform/terraform.tfvars` | Variable values |
-| `docs/architecture.md` | Detailed architecture explanation |
+|---|---|
+| [`terraform/main.tf`](terraform/main.tf) | Terraform version (`>= 1.6.0`), AWS provider `~> 5.0`, default tags, local backend |
+| [`terraform/vpc.tf`](terraform/vpc.tf) | Core VPC, public/private/data subnets, IGW, NAT Gateways, and route tables via `terraform-aws-modules/vpc/aws` (`5.0.0`) |
+| [`terraform/security-groups.tf`](terraform/security-groups.tf) | Stateful SG chain (`alb` -> `app` -> `db`), optional `bastion` SG, and `vpc_endpoints` SG |
+| [`terraform/nacls.tf`](terraform/nacls.tf) | Stateless subnet-tier Network ACLs for Public, Private, and Data subnets |
+| [`terraform/endpoints.tf`](terraform/endpoints.tf) | Gateway Endpoints (S3, DynamoDB) and Interface Endpoints (Secrets Manager, SSM, SSM Messages) |
+| [`terraform/flow-logs.tf`](terraform/flow-logs.tf) | VPC Flow Logs supporting `cloudwatch` (log group + least-scoped IAM role) or `s3` (versioned + SSE-AES256 + PAB) |
+| [`terraform/variables.tf`](terraform/variables.tf) | Input variables and validation rules |
+| [`terraform/outputs.tf`](terraform/outputs.tf) | VPC, subnet, gateway, route table, and security group outputs |
+| [`terraform/terraform.tfvars.example`](terraform/terraform.tfvars.example) | Sanitized example variable file (copy to gitignored `terraform.tfvars`) |
+| [`.github/workflows/terraform-ci.yml`](.github/workflows/terraform-ci.yml) | Automated CI check running `terraform fmt -check`, `terraform init -backend=false`, and `terraform validate` |
+| [`docs/architecture.md`](docs/architecture.md) | Deep-dive architecture and traffic flow documentation |
 
 ---
 
-## 🚀 Quick Start (Terraform)
+## Quick Start (Terraform)
 
 ### Prerequisites
 
-- [ ] AWS Account
-- [ ] Terraform installed (v1.6+)
-- [ ] AWS CLI configured
-- [ ] IAM user with appropriate permissions
+- AWS Account & IAM credentials with VPC/IAM/CloudWatch permissions
+- Terraform `>= 1.6.0`
+- AWS CLI v2
 
-> Note: This VPC was initially built using Terraform and then destroyed. Now rebuilt using AWS Console (GUI) in ap-south-1 region.
-
-### Installation Steps
+### Deploy
 
 ```bash
-# Clone the repository
-git clone https://github.com/YOUR_USERNAME/secure-vpc-terraform.git
-cd secure-vpc-terraform/terraform
+git clone https://github.com/siddhanto658/secure_VPC.git
+cd secure_VPC/terraform
 
-# Copy the example variables file
 cp terraform.tfvars.example terraform.tfvars
+# Customize variables if needed (terraform.tfvars is gitignored)
 
-# Edit terraform.tfvars with your values
-nano terraform.tfvars
-
-# Initialize Terraform
 terraform init
-
-# Preview the changes
+terraform fmt -check -recursive
+terraform validate
 terraform plan
-
-# Apply the configuration
 terraform apply
+```
 
-# Verify the VPC is created
-terraform output
+### Teardown (Avoid Idle NAT / VPCE Charges)
+
+```bash
+terraform destroy
 ```
 
 ---
 
-## 🔒 Security Features
+## Security Controls
 
-### 1. Multi-Layer Defense
-
-```
-┌─────────────────────────────────────────────────────────────────┐
-│                    DEFENSE IN DEPTH                             │
-├─────────────────────────────────────────────────────────────────┤
-│                                                                 │
-│  LAYER 1: Network ACLs (Subnet Level - Stateless)              │
-│  ──────────────────────────────────────────────────────────    │
-│  • Default deny all inbound                                     │
-│  • Explicit allows for specific traffic                        │
-│  • Ephemeral ports handled properly                             │
-│                                                                 │
-│         ▼                                                       │
-│                                                                 │
-│  LAYER 2: Security Groups (Instance Level - Stateful)          │
-│  ──────────────────────────────────────────────────────────     │
-│  • Reference other SGs, not CIDR blocks                        │
-│  • Least privilege rules                                        │
-│  • State: ALB → App → Database                                  │
-│                                                                 │
-│         ▼                                                       │
-│                                                                 │
-│  LAYER 3: Private Subnets                                       │
-│  ──────────────────────────────────────────────────────────     │
-│  • App tier: Outbound via NAT only                              │
-│  • Data tier: No internet access at all                        │
-│                                                                 │
-└─────────────────────────────────────────────────────────────────┘
-```
-
-### 2. Security Groups Design
+### 1. Security Group Chain & SSM-First Access
 
 | Security Group | Inbound | Outbound | Purpose |
-|----------------|---------|----------|---------|
-| `sg-alb` | HTTPS 443 from 0.0.0.0/0 | To sg-app:8080 | Public ALB |
-| `sg-app` | TCP 8080 from sg-alb | To sg-db:5432 | App servers |
-| `sg-db` | PostgreSQL 5432 from sg-app | To local only | Databases |
+|---|---|---|---|
+| `alb` | TCP 443 & 80 from `0.0.0.0/0` | TCP 8080 -> `app` SG | Public load balancer |
+| `app` | TCP 8080 from `alb` SG; TCP 22 from `bastion` SG | TCP 5432 -> `db` SG; TCP 443 outbound | Application instances |
+| `db` | TCP 5432 from `app` SG | Local VPC CIDR only | Isolated database tier |
+| `bastion` | Disabled by default (`allowed_ssh_cidrs = []`); optional explicit admin CIDR | All outbound | Optional break-glass bastion |
+| `vpc_endpoints` | TCP 443 from `app` SG | Default | Interface VPC Endpoints (SSM / Secrets Manager) |
 
-### 3. Data Tier Isolation
+### 2. Subnet Design (`10.0.0.0/16`)
 
-```
-┌─────────────────────────────────────────────────────────────────┐
-│                    DATA TIER ISOLATION                         │
-├─────────────────────────────────────────────────────────────────┤
-│                                                                 │
-│   Public Subnet    Private Subnet     Data Subnet              │
-│   ────────────    ──────────────    ─────────────              │
-│        │                │                  │                    │
-│   Internet         NAT GW              NO internet            │
-│   Access          (outbound           (completely              │
-│   ✓               only)              isolated)               │
-│                                                                 │
-│   Resources:       Resources:         Resources:               │
-│   - ALB            - App Servers      - Databases             │
-│   - NAT GW         - Bastion Host     - Sensitive data         │
-│                                                                 │
-│                        │                                        │
-│                        ▼                                        │
-│              Uses VPC Endpoints                                │
-│              for AWS services                                  │
-│                                                                 │
-└─────────────────────────────────────────────────────────────────┘
-```
+| Tier | AZ A (`ap-south-1a`) | AZ B (`ap-south-1b`) | Routing |
+|---|---|---|---|
+| Public | `10.0.1.0/24` | `10.0.2.0/24` | `0.0.0.0/0` -> Internet Gateway |
+| Private (App) | `10.0.10.0/24` | `10.0.20.0/24` | `0.0.0.0/0` -> NAT Gateway + Gateway Endpoints |
+| Data (DB) | `10.0.100.0/24` | `10.0.200.0/24` | VPC local + Gateway Endpoints only (no internet route) |
 
-### 4. VPC Flow Logs
+### 3. VPC Flow Logs
 
-```
-┌─────────────────────────────────────────────────────────────────┐
-│                    VPC FLOW LOGS                                │
-├─────────────────────────────────────────────────────────────────┤
-│                                                                 │
-│     ┌─────────────┐                                            │
-│     │    VPC      │                                            │
-│     │  (Source)   │                                            │
-│     └──────┬──────┘                                            │
-│            │                                                    │
-│            │ All traffic metadata                              │
-│            ▼                                                    │
-│     ┌─────────────┐         ┌─────────────┐                    │
-│     │  Flow Logs  │────────▶│ CloudWatch  │                    │
-│     │             │         │    Logs     │                    │
-│     └─────────────┘         └─────────────┘                    │
-│            │                        │                          │
-│            │ Long-term storage       │ Real-time monitoring    │
-│            ▼                        ▼                          │
-│     ┌─────────────┐         ┌─────────────┐                    │
-│     │     S3      │         │   Alerts    │                    │
-│     │  (Archive)  │         │  (Anomaly)  │                    │
-│     └─────────────┘         └─────────────┘                    │
-│                                                                 │
-└─────────────────────────────────────────────────────────────────┘
-```
+Configured via `enable_vpc_flow_logs` (`true`/`false`) and `flow_logs_destination` (`"cloudwatch"` or `"s3"`):
+- **`cloudwatch`:** Provisions `/aws/vpc/flow-logs` (30-day retention) with a dedicated IAM role scoped to the log group ARN.
+- **`s3`:** Provisions a private S3 bucket with Versioning, SSE-AES256, and Public Access Block enabled.
 
 ---
 
-## 📊 Subnet Design
-
-| Subnet Type | CIDR Range | AZ | Internet Access | Resources |
-|-------------|------------|-----|-----------------|-----------|
-| Public A | 10.0.1.0/24 | ap-south-1a | Direct (IGW) | ALB, NAT GW |
-| Public B | 10.0.2.0/24 | ap-south-1b | Direct (IGW) | ALB, NAT GW |
-| Private A | 10.0.10.0/24 | ap-south-1a | Outbound (NAT) | App servers |
-| Private B | 10.0.20.0/24 | ap-south-1b | Outbound (NAT) | App servers |
-| Data A | 10.0.100.0/24 | ap-south-1a | None | Databases |
-| Data B | 10.0.200.0/24 | ap-south-1b | None | Databases |
-
----
-
-## 🔑 VPC Endpoints
-
-| Endpoint | Service | Type | Purpose |
-|----------|---------|------|---------|
-| `s3-endpoint` | s3 | Gateway | Private S3 access |
-| `dynamodb-endpoint` | dynamodb | Gateway | Private DynamoDB access |
-
----
-
-## 📝 Variables
-
-| Variable | Description | Default |
-|----------|-------------|---------|
-| `project_name` | Project name for resource tagging | `secure-vpc` |
-| `environment` | Environment (dev/staging/prod) | `prod` |
-| `aws_region` | AWS region | `ap-south-1` |
-| `vpc_cidr` | VPC CIDR block | `10.0.0.0/16` |
-| `availability_zones` | List of AZs | `["ap-south-1a", "ap-south-1b"]` |
-
----
-
-## 📤 Outputs
-
-| Output | Description |
-|--------|-------------|
-| `vpc_id` | The VPC ID |
-| `vpc_cidr` | The VPC CIDR block |
-| `public_subnet_ids` | IDs of public subnets |
-| `private_subnet_ids` | IDs of private subnets |
-| `data_subnet_ids` | IDs of data subnets |
-| `security_group_alb` | ALB security group ID |
-| `security_group_app` | App security group ID |
-| `security_group_db` | Database security group ID |
-
----
-
-## 🧪 Testing Your VPC
-
-### 1. Verify VPC Creation
+## Verification Commands
 
 ```bash
-# Check VPC exists
-aws ec2 describe-vpcs --vpc-ids $(terraform output -raw vpc_id)
-
-# Check subnets
+# Verify VPC & subnets after terraform apply
+aws ec2 describe-vpcs --vpc-ids "$(terraform output -raw vpc_id)"
 aws ec2 describe-subnets --filters "Name=vpc-id,Values=$(terraform output -raw vpc_id)"
-```
 
-### 2. Test Internet Connectivity from Private Subnet
+# Verify Flow Logs in CloudWatch (when flow_logs_destination = "cloudwatch")
+aws logs describe-log-groups --log-group-name-prefix /aws/vpc/flow-logs
 
-```bash
-# Launch an EC2 in private subnet
-aws ec2 run-instances \
-  --image-id ami-0c55b159cbfafe1f0 \
-  --instance-type t3.micro \
-  --subnet-id $(terraform output -raw private_subnet_ids | jq -r '.[0]') \
-  --key-name your-key-pair
-
-# SSH into bastion host, then SSH to private instance
-# Test outbound internet
-curl https://google.com
-```
-
-### 3. Verify Flow Logs
-
-```bash
-# Check CloudWatch Logs
-aws logs describe-log-groups --log-group-name-prefix /aws/vpc/flow-logs/
-
-# Check S3 bucket
-aws s3 ls s3://your-flow-logs-bucket/
+# Start an AWS SSM Session Manager shell into a private instance (no SSH/public IP required)
+aws ssm start-session --target "<PRIVATE_INSTANCE_ID>"
 ```
 
 ---
 
-## 🧹 Cleanup
+## Author
 
-```bash
-# Destroy all resources
-terraform destroy
-
-# Confirm with "yes"
-```
-
----
-
-## 🎓 What You'll Learn
-
-1. **Terraform Fundamentals** - Writing Infrastructure as Code
-2. **AWS VPC Design** - Multi-tier network architecture
-3. **Security Best Practices** - Defense in depth
-4. **Network Security** - SGs, NACLs, routing
-5. **Logging & Monitoring** - VPC Flow Logs
-6. **AWS Well-Architected Framework** - Security pillar
-
----
-
-## 📚 Further Reading
-
-- [AWS VPC Documentation](https://docs.aws.amazon.com/vpc/)
-- [Terraform AWS Provider](https://registry.terraform.io/providers/hashicorp/aws)
-- [AWS Security Best Practices](https://docs.aws.amazon.com/vpc/latest/userguide/vpc-security-best-practices.html)
-- [AWS Well-Architected Framework - Security](https://aws.amazon.com/architecture/well-architected/)
-
----
-
-## ⚠️ Important Notes
-
-1. **Cost Warning**: NAT Gateways incur charges. Delete resources when not in use.
-2. **Region**: This project uses `ap-south-1` by default. Change in `terraform.tfvars`.
-3. **SSH Key**: You'll need to create or use an existing key pair for EC2 access.
-4. **Permissions**: Ensure your IAM user has permissions to create all these resources.
-
----
-
-## 🤝 Author
-
-Built by **siddhanto658**
-
----
-
-## 📝 License
-
-MIT License - feel free to use this for learning and personal projects.
-
----
-
-*Last Updated: February 2026*
+Built by **[siddhanto658](https://github.com/siddhanto658)** — MIT License ([LICENSE](LICENSE))

@@ -53,6 +53,11 @@ output "security_group_bastion" {
   value       = aws_security_group.bastion.id
 }
 
+output "security_group_vpc_endpoints" {
+  description = "Interface VPC Endpoints Security Group ID"
+  value       = aws_security_group.vpc_endpoints.id
+}
+
 output "public_route_table_id" {
   description = "Public Route Table ID"
   value       = module.vpc.public_route_table_ids[0]

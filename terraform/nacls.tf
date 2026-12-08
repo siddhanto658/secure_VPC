@@ -45,9 +45,9 @@ resource "aws_network_acl_rule" "public_egress_all" {
   rule_number    = 100
   rule_action    = "allow"
   egress         = true
-  protocol       = "tcp"
+  protocol       = "-1"
   from_port      = 0
-  to_port        = 65535
+  to_port        = 0
   cidr_block     = "0.0.0.0/0"
 }
 

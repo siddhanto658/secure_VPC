@@ -37,7 +37,7 @@ resource "aws_security_group_rule" "alb_egress_to_app" {
   protocol                 = "tcp"
   source_security_group_id = aws_security_group.app.id
   description              = "Allow traffic to App servers"
-  security_group_id         = aws_security_group.alb.id
+  security_group_id        = aws_security_group.alb.id
 }
 
 resource "aws_security_group" "app" {
@@ -88,7 +88,7 @@ resource "aws_security_group_rule" "app_egress_to_internet" {
   to_port           = 443
   protocol          = "tcp"
   cidr_blocks       = ["0.0.0.0/0"]
-  description       = "Allow HTTPS outbound to internet"
+  description       = "Allow HTTPS outbound to internet and VPC endpoints"
   security_group_id = aws_security_group.app.id
 }
 
@@ -137,12 +137,14 @@ resource "aws_security_group" "bastion" {
 }
 
 resource "aws_security_group_rule" "bastion_ingress_ssh" {
+  count = length(var.allowed_ssh_cidrs) > 0 ? 1 : 0
+
   type              = "ingress"
   from_port         = 22
   to_port           = 22
   protocol          = "tcp"
-  cidr_blocks       = ["0.0.0.0/0"]
-  description       = "Allow SSH from internet"
+  cidr_blocks       = var.allowed_ssh_cidrs
+  description       = "Allow SSH from explicitly trusted admin CIDRs"
   security_group_id = aws_security_group.bastion.id
 }
 
@@ -154,4 +156,26 @@ resource "aws_security_group_rule" "bastion_egress_all" {
   cidr_blocks       = ["0.0.0.0/0"]
   description       = "Allow all outbound traffic"
   security_group_id = aws_security_group.bastion.id
+}
+
+resource "aws_security_group" "vpc_endpoints" {
+  name        = "${var.project_name}-${var.environment}-vpce-sg"
+  description = "Security group for AWS Interface VPC Endpoints"
+  vpc_id      = module.vpc.vpc_id
+
+  tags = {
+    Name        = "${var.project_name}-vpce-sg"
+    Description = "Security group for Interface VPC Endpoints"
+    Type        = "vpc-endpoints"
+  }
+}
+
+resource "aws_security_group_rule" "vpc_endpoints_ingress_https_from_app" {
+  type                     = "ingress"
+  from_port                = 443
+  to_port                  = 443
+  protocol                 = "tcp"
+  source_security_group_id = aws_security_group.app.id
+  description              = "Allow HTTPS from App tier to AWS Interface Endpoints"
+  security_group_id        = aws_security_group.vpc_endpoints.id
 }

@@ -13,7 +13,7 @@ variable "environment" {
 variable "aws_region" {
   description = "AWS region"
   type        = string
-  default     = "us-east-1"
+  default     = "ap-south-1"
 }
 
 variable "vpc_cidr" {
@@ -25,7 +25,7 @@ variable "vpc_cidr" {
 variable "availability_zones" {
   description = "List of availability zones"
   type        = list(string)
-  default     = ["us-east-1a", "us-east-1b"]
+  default     = ["ap-south-1a", "ap-south-1b"]
 }
 
 variable "public_subnet_cidrs" {
@@ -58,6 +58,12 @@ variable "single_nat_gateway" {
   default     = false
 }
 
+variable "allowed_ssh_cidrs" {
+  description = "Explicit admin CIDR blocks allowed SSH (TCP/22) into the Bastion SG; leave empty to enforce AWS SSM Session Manager access only."
+  type        = list(string)
+  default     = []
+}
+
 variable "enable_vpc_flow_logs" {
   description = "Enable VPC Flow Logs"
   type        = bool
@@ -68,6 +74,11 @@ variable "flow_logs_destination" {
   description = "Destination for flow logs (cloudwatch or s3)"
   type        = string
   default     = "cloudwatch"
+
+  validation {
+    condition     = contains(["cloudwatch", "s3"], var.flow_logs_destination)
+    error_message = "flow_logs_destination must be either \"cloudwatch\" or \"s3\"."
+  }
 }
 
 variable "flow_log_cloudwatch_log_group_name" {
