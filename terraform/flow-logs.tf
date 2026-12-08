@@ -20,7 +20,7 @@ resource "aws_iam_role" "vpc_flow_logs_role" {
   name = "${var.project_name}-vpc-flow-logs-role"
 
   assume_role_policy = jsonencode({
-    Version = "2012-10-17"
+    Version   = "2012-10-17"
     Statement = [
       {
         Action = "sts:AssumeRole"
@@ -43,7 +43,7 @@ resource "aws_iam_policy" "vpc_flow_logs_policy" {
   name = "${var.project_name}-vpc-flow-logs-policy"
 
   policy = jsonencode({
-    Version = "2012-10-17"
+    Version   = "2012-10-17"
     Statement = [
       {
         Effect = "Allow"
